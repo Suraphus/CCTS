@@ -1,13 +1,21 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CCTS Monitor</title>
+</head>
+
+<body>
+  <header class="toolbar">
+    <h1>CCTS Monitor</h1>
+    <button id="btn-route" type="button">Draw route</button>
+    <button id="btn-clear" type="button">Clear</button>
+  </header>
+  <div id="map"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
 </html>
