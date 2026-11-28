@@ -19,4 +19,10 @@ export const CAMERAS: CameraPoint[] = [
         lat: 13.7450,
         lng: 100.5250,
     },
+    {
+        id: 'cam-4',
+        name: 'Camera 4',
+        lat: 13.7650,
+        lng: 100.5450,
+    },
 ]

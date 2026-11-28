@@ -16,6 +16,7 @@ let routeLine: Polyline | null = null;   // Python: route_line: Polyline | None 
 btnRoute.addEventListener('click', () => {
   if (routeLine) return;
   routeLine = drawRoute(map, CAMERAS);
+  map.fitBounds(routeLine.getBounds());
 });
 
 // TODO 2: when btnClear is clicked → if routeLine isn't null, call routeLine.remove(), then set it back to null
