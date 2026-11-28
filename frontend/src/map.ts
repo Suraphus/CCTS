@@ -1,42 +1,67 @@
-import * as L from 'leaflet';                 // like Python's `import leaflet as L`
-import 'leaflet/dist/leaflet.css';            // a "side-effect" import: Vite adds this CSS to the page
-import iconUrl from 'leaflet/dist/images/marker-icon.png';
-import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
-import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { Feature, LineString } from 'geojson';
 import type { CameraPoint } from './types.ts';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
-// Bundlers like Vite rename image files, which breaks how Leaflet finds its default
-// marker images. So we import the images ourselves (Vite gives us their URLs as strings)
-// and build the icon explicitly.
-const cameraIcon = L.icon({
-    iconUrl,                 // shorthand for `iconUrl: iconUrl`
-    iconRetinaUrl,
-    shadowUrl,
-    iconSize: [25, 41],
-    iconAnchor: [12, 41],    // the pixel of the image that sits on the coordinate (the pin's tip)
-    popupAnchor: [1, -34],
-    shadowSize: [41, 41],
-});
+// Free map styles. Try the others too:
+//   .../positron-gl-style/style.json  (light, minimal)
+//   .../voyager-gl-style/style.json   (colourful)
+const STYLE_URL = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const ROUTE_SOURCE_ID = 'route';
+maplibregl.setWorkerUrl(workerUrl);
 
-export function createMap(containerId: string, center: L.LatLngExpression): L.Map {
-    const map = L.map(containerId).setView(center, 14);   // 14 = zoom level
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors',    // required by OpenStreetMap's usage terms
-    }).addTo(map);
-    return map;
+export function createMap(containerId: string, center: [number, number]): Promise<maplibregl.Map> {
+    const map = new maplibregl.Map({ container: containerId, style: STYLE_URL, center, zoom: 13 });
+    map.addControl(new maplibregl.NavigationControl());   // zoom and compass buttons
+
+    return new Promise((resolve) => {
+        map.on('load', () => {
+            // Create the route "table" (empty for now) and the "view" that draws it in red.
+            map.addSource(ROUTE_SOURCE_ID, { type: 'geojson', data: routeData([]) });
+            map.addLayer({
+                id: 'route-line',
+                type: 'line',
+                source: ROUTE_SOURCE_ID,
+                paint: { 'line-color': '#ef4444', 'line-width': 4 },
+            });
+            resolve(map);   // the map is ready, so hand it to whoever is awaiting
+        });
+    });
 }
 
-export function addCameraMarkers(map: L.Map, cameras: CameraPoint[]): void {
+export function addCameraMarkers(map: maplibregl.Map, cameras: CameraPoint[]): void {
+    // ✍️ Exercise A
     for (const cam of cameras) {
-        L.marker([cam.lat, cam.lng], { icon: cameraIcon })
-            .bindPopup(`<b>${cam.name}</b><br>${cam.id}`)
+        new maplibregl.Marker({ color: '#38bdf8' }).setLngLat([cam.lng, cam.lat])
+            .setPopup(new maplibregl.Popup().setHTML(`<b>${cam.name}</b><br>${cam.id}`))
             .addTo(map);
     }
 }
 
-export function drawRoute(map: L.Map, cameras: CameraPoint[]): L.Polyline {
-    // turn the cameras into a list of coordinates, draw a red line through them, return the line
-    const points = cameras.map((c) => L.latLng(c.lat, c.lng));
-    return L.polyline(points, { color: 'red', weight: 4 }).addTo(map);
+export function showRoute(map: maplibregl.Map, cameras: CameraPoint[]): void {
+    const source = map.getSource<maplibregl.GeoJSONSource>(ROUTE_SOURCE_ID);
+    if (source === undefined) {
+        throw new Error(`Map source not found: ${ROUTE_SOURCE_ID}`);
+    }
+    source.setData(routeData(cameras));
+}
+
+// Converts cameras to GeoJSON, the standard JSON format for map shapes.
+// A LineString is a list of [lng, lat] points connected in order.
+function routeData(cameras: CameraPoint[]): Feature<LineString> {
+    const points = cameras.map((c) => ([c.lng, c.lat]));
+    return {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+            type: 'LineString',
+            coordinates: points/* ✍️ Exercise B */,
+        },
+    };
+}
+
+export function clearRoute(map: maplibregl.Map): void {
+    // ✍️ Exercise C
+    showRoute(map, [])
 }
