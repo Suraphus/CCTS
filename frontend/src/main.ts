@@ -3,7 +3,7 @@ import heroImg from './assets/hero.png'
 import typescriptLogo from './assets/typescript.svg'
 import viteLogo from './assets/vite.svg'
 import { setupCounter } from './counter.ts'
-import type { CameraPoint } from './type.ts'
+import type { CameraPoint } from './types.ts'
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <section id="center">
@@ -61,25 +61,25 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
 const cameras: CameraPoint[] = [
   {
-    id: '1',
+    id: 'cam-1',
     name: 'Camera 1',
-    latitude: 13.7563,
-    longitude: 100.5018,
+    lat: 13.7563,
+    lng: 100.5018,
   },
   {
-    id: '2',
+    id: 'cam-2',
     name: 'Camera 2',
-    latitude: 13.7564,
-    longitude: 100.5019,
+    lat: 13.7564,
+    lng: 100.5019,
   },
   {
-    id: '3',
+    id: 'cam-3',
     name: 'Camera 3',
-    latitude: 13.7565,
-    longitude: 100.5020,
+    lat: 13.7565,
+    lng: 100.5020,
   },
 ]
 
 for (const c of cameras) {
-  console.log(`Camera ${c.name} at ${c.latitude}, ${c.longitude}`);
+  console.log(`${c.name} at ${c.lat}, ${c.lng}`);
 }
