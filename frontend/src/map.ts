@@ -7,7 +7,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // Free map styles. Try the others too:
 //   .../positron-gl-style/style.json  (light, minimal)
 //   .../voyager-gl-style/style.json   (colourful)
-const STYLE_URL = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+const STYLE_URL = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 const ROUTE_SOURCE_ID = 'route';
 maplibregl.setWorkerUrl(workerUrl);
 
