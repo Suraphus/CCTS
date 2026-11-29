@@ -2,8 +2,16 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, File, Form, UploadFile
 from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="CCTS Backend")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],  # exactly the frontend's origin
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class DetectResponse(BaseModel):

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CCTS Camera Node</title>
+</head>
+
+<body>
+    <header class="toolbar">
+        <h1>CCTS Camera Node</h1>
+        <select id="camera-select"></select>
+        <input id="video-file" type="file" accept="video/*" />
+        <button id="btn-send" class="btn" type="button">Capture &amp; send</button>
+    </header>
+    <main class="camera-page">
+        <video id="video" muted loop controls></video>
+        <pre id="output">No frame sent yet.</pre>
+    </main>
+    <script type="module" src="/src/camera.ts"></script>
+</body>
+
+</html>

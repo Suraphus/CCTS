@@ -4,3 +4,11 @@ export interface CameraPoint {
     lat: number;
     lng: number;
 }
+
+export interface DetectResponse {
+    camera_id: string;
+    filename: string | null;
+    content_type: string | null;
+    size_bytes: number;
+    received_at: string;
+}

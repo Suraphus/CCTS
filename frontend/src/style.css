@@ -29,8 +29,7 @@ body {
   margin: 0 auto 0 0;
 }
 
-#btn-route,
-#btn-clear {
+.btn {
   font-size: 15px;
   font-weight: bold;
   background: #ffffff;
@@ -46,4 +45,28 @@ body {
    flex: 1 means "fill all remaining space in the column". */
 #map {
   flex: 1;
+}
+
+.camera-page {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+}
+
+.camera-page video {
+  flex: 2;
+  min-width: 0;
+  max-height: 100%;
+  background: #000;
+}
+
+.camera-page pre {
+  flex: 1;
+  margin: 0;
+  padding: 12px;
+  background: #f1f5f9;
+  border-radius: 8px;
+  overflow: auto;
 }
