@@ -40,6 +40,56 @@ btnSend.addEventListener('click', async () => {
         output.textContent = JSON.stringify(result, null, 2);
     } catch (err) {
         output.textContent = `❌ ${err}`;
-        console.error(err)
+        console.error(err);
     }
 });
+
+const btnStart = getEl<HTMLButtonElement>('#btn-start');
+const btnStop = getEl<HTMLButtonElement>('#btn-stop');
+const stats = getEl<HTMLSpanElement>('#stats');
+
+function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+    //                                          ^ what should run when the time is up?
+}
+
+
+const FRAME_INTERVAL_MS = 250;
+let running = false;
+
+function setRunning(value: boolean): void {
+    running = value;
+    btnStart.disabled = value;
+    btnStop.disabled = !value;
+}
+
+async function captureLoop(): Promise<void> {
+    let sent = 0;
+    while (running) {
+        const started = performance.now();
+        try {
+            const frame = await captureFrame(video);
+            const result = await sendFrame(cameraSelect.value, frame);
+            sent++;
+            const elapsed = Math.round(performance.now() - started);
+            output.textContent = JSON.stringify(result, null, 2);
+            stats.textContent = `Sent ${sent} · last request ${elapsed} ms`;
+        } catch (err) {
+            output.textContent = `❌ ${err}`;
+            console.error(err);
+            setRunning(false);
+        }
+        await sleep(FRAME_INTERVAL_MS);
+    }
+    stats.textContent = `Stopped after ${sent} frames`;
+}
+
+btnStart.addEventListener('click', () => {
+    setRunning(true);
+    void captureLoop();
+});
+
+btnStop.addEventListener('click', () => {
+    setRunning(false);
+});
+

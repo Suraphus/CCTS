@@ -31,7 +31,7 @@ def health() -> dict[str, str]:
 async def detect(camera_id: str = Form(), frame: UploadFile = File()) -> DetectResponse:
     data = await frame.read()
     size = len(data)
-    date = datetime.now(timezone.utc).isoformat()
+    date = datetime.now(timezone.utc)
     return DetectResponse(
         camera_id=camera_id,
         filename=frame.filename,
