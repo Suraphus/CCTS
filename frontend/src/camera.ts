@@ -50,7 +50,6 @@ const stats = getEl<HTMLSpanElement>('#stats');
 
 function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
-    //                                          ^ what should run when the time is up?
 }
 
 
@@ -59,8 +58,10 @@ let running = false;
 
 function setRunning(value: boolean): void {
     running = value;
-    btnStart.disabled = value;
     btnStop.disabled = !value;
+    if (value) {
+        btnStart.disabled = true; // Start is only re-enabled when the loop really ends (captureLoop)
+    }
 }
 
 async function captureLoop(): Promise<void> {
@@ -82,6 +83,7 @@ async function captureLoop(): Promise<void> {
         await sleep(FRAME_INTERVAL_MS);
     }
     stats.textContent = `Stopped after ${sent} frames`;
+    btnStart.disabled = false;
 }
 
 btnStart.addEventListener('click', () => {
@@ -90,6 +92,7 @@ btnStart.addEventListener('click', () => {
 });
 
 btnStop.addEventListener('click', () => {
+    stats.textContent = 'Stopping…';
     setRunning(false);
 });
 
