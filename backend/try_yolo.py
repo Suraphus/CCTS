@@ -28,4 +28,3 @@ annotated = r.plot()
 if not cv2.imwrite("frame0.jpg", annotated):
     raise SystemExit("Cannot save .jpg")
 
-cv2.imwrite("frame0.jpg", annotated)
