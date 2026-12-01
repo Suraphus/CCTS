@@ -101,31 +101,71 @@
 
 ---
 
+## Day 4 (2026-12-01)
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| Move project | Fresh `git clone` to `D:\dev\CCTS` (C: had only ~6 GB free) | n/a |
+| Lab 3 Step 0: GPU install | New venv (Python 3.14.7); `torch 2.14.1+cu126` + `torchvision 0.29.1+cu126` **before** `ultralytics 8.4.224`; GPU check prints `True`; README "GPU build of PyTorch" section | `add ultralytics, document GPU setup` |
+| Lab 3 Step 1A: one frame | `backend/try_yolo.py`: read frame 0 with OpenCV, `predict` with vehicle classes, print class / conf / box, save `r.plot()`. Finds 14 vehicles. | `YOLO vehicle detection on one frame` |
+
+### Concepts learned
+
+**Installing**
+- `$env:TMP = ...` only lasts for **that terminal** (like `os.environ` in one process). A new terminal falls back to `C:\...\Temp`.
+- PyTorch GPU builds come from PyTorch's own index (`cu126`), not PyPI. **Install them first**: if `ultralytics` pulls in the CPU build, a later `torch==2.14.1` is "already satisfied" and pip **silently** keeps the CPU build (like `INSERT ... ON CONFLICT DO NOTHING`).
+- Hardware-specific installs go in the README, not `requirements.txt`. List runtime deps explicitly (`lap`) so nothing gets pip-installed in the middle of a request.
+
+**YOLO / OpenCV**
+- `cap.read()` → `(ok, frame)`; `frame` is a NumPy array `(height, width, 3)` in **BGR** order.
+- `model.predict(...)` always returns a **list**, one `Results` per input image (like `fetchall()`). We pass one frame, so `r = results[0]`. The `1` in `shape (1, 3, 640, 384)` is the batch size.
+- `r.boxes.xyxy / .conf / .cls` are parallel tensors on the GPU; `.tolist()` copies them to Python. Boxes come back in **original** frame pixels.
+- COCO vehicle classes: 2 car, 3 motorcycle, 5 bus, 7 truck. `model.names` maps ID → name.
+- `r.plot()` = copy `r.orig_img` + `cv2.rectangle` + `cv2.putText` per box; returns a new array. Debug only: the real app sends numbers and the browser draws.
+- **Silent failures:** `cap.read()` and `cv2.imwrite()` return `False` instead of raising, so `try/except` can't catch them. Check the return value (same as `fetch` + `res.ok`, or C's `fopen` returning `NULL`). Exit with `raise`/`SystemExit("msg")` (exit code 1), not `exit()` (code 0).
+
+### Measured (yolo26n, RTX 2080 SUPER, test video)
+
+- `imgsz` (YOLO shrinks the longest side to this): 640 → **13.3** vehicles/frame, 20 ms · 960 → 20.1, 20 ms · 1280 → **23.1**, 22 ms. At 640, a 45 px far-away car becomes ~15 px, too small to recognise.
+- ⚠️ **Open question for Step 6:** `capture.ts` already shrinks frames to 640 px before upload, so the backend can't use a bigger `imgsz`. Bigger uploads vs. more detections, to be measured.
+- ⚠️ **Ultralytics 8.4's default tracker is TrackTrack**, not ByteTrack. It only starts tracks above 0.7 confidence → 2 of 14 vehicles. Always pass `tracker="bytetrack.yaml"`.
+- ByteTrack on every frame (30 fps): ~10.5 boxes/frame. Every 8th frame (~4 fps, what the browser sends): **~3.5 boxes/frame**. Low frame rates break tracking (plan-review decision 1) → Step 1C experiment.
+
+---
+
 ## How to resume
 
 ```powershell
 # Terminal 1: backend
-cd C:\Users\Surap\OneDrive\Desktop\CCTS\backend
+cd D:\dev\CCTS\backend
 .venv\Scripts\Activate.ps1
+python try_yolo.py             # Lab 3 YOLO experiments
 fastapi dev main.py            # http://localhost:8000/docs
 
 # Terminal 2: frontend
-cd C:\Users\Surap\OneDrive\Desktop\CCTS\frontend
+cd D:\dev\CCTS\frontend
 npm run dev                    # http://localhost:5173 (map), http://localhost:5173/camera.html (camera)
 npx tsc                        # type-check (should be 0 errors)
 ```
+
+For big `pip install`s, first set `$env:TMP = 'D:\dev\tmp'; $env:TEMP = 'D:\dev\tmp'` in that terminal.
 
 Test video: `C:\Users\Surap\Downloads\13450758_1080_1920_30fps.mp4` (portrait 1080×1920, busy road from an overpass).
 
 ---
 
-## Next: Lab 3. YOLO detection + tracking
+## Now: Lab 3. YOLO detection + tracking
 
 Goal: the backend actually finds the vehicles in each frame, gives each one a `track_id`, and the camera page draws the boxes over the video.
 
 Plan:
-1. Install Ultralytics into the backend venv (PyTorch is a big download).
+1. ✅ Install Ultralytics into the backend venv (Step 0).
 2. **Test YOLO alone first** with a small Python script on the video file, with no FastAPI and no browser (same habit as Lab 2).
+   - ✅ 1A: detect vehicles in one frame
+   - **▶ 1B (next):** `model.track(..., persist=True, tracker="bytetrack.yaml")` over the whole video with `stream=True`, IDs in a live `cv2.imshow` window
+   - 1C: experiment: every frame vs. every 8th frame (~4 fps); count boxes and unique IDs, time each call
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
@@ -155,5 +195,5 @@ These are fixes to the original plan (`plan_roadmap.md`) to keep in mind:
 
 - Frontend: about 45% (map foundation + Camera Node page with capture loop done; live alerts, WebSocket, boxes overlay still to do)
 - Backend: about 15% (FastAPI skeleton + upload endpoint; no AI, database or WebSocket yet)
-- AI pipeline: 0% (Lab 3)
+- AI pipeline: about 15% (GPU install done, single-frame detection works in a standalone script; tracking next)
 - See `BACKLOG.md` for post-lab ideas.
