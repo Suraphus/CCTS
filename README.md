@@ -102,7 +102,33 @@ python -m venv .venv
 # Activate the virtual environment
 .venv\Scripts\Activate.ps1      # Windows (PowerShell)
 source .venv/bin/activate       # macOS / Linux
+```
 
+#### Optional: GPU build of PyTorch (NVIDIA GPUs)
+
+YOLO runs much faster on an NVIDIA GPU. To use one, install the GPU build of PyTorch **before** the other requirements:
+
+```bash
+pip install --no-cache-dir torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu126
+```
+
+- You only need a recent NVIDIA driver. The wheels already include the CUDA libraries, so you don't have to install the CUDA Toolkit.
+- **The order matters.** `ultralytics` depends on `torch`. If it's installed first, pip picks the CPU-only build from PyPI, and a later `torch==2.14.1` request counts as "already satisfied", so pip silently keeps the CPU build.
+- The download is about 3 GB. `--no-cache-dir` stops pip from keeping a second copy in its cache.
+
+Check that it worked:
+
+```bash
+python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+```
+
+You should see `2.14.1+cu126 True`. If you see `+cpu` or `False`, YOLO will fall back to the CPU.
+
+Without an NVIDIA GPU, skip this step. YOLO still works, but runs on the CPU, which is slower.
+
+#### Install and run
+
+```bash
 pip install -r requirements.txt
 fastapi dev main.py
 ```
