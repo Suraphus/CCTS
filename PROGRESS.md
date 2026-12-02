@@ -135,6 +135,47 @@
 
 ---
 
+## Day 5 (2026-12-02)
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| Lab 3 Step 1B: tracking | `backend/try_track.py`: `model.track(..., persist=True, tracker="bytetrack.yaml")` on every frame, live `cv2.imshow` window, unique-ID count (517 frames, 113 IDs) | `track vehicles through the video` |
+| Lab 3 Step 1C: frame-rate experiment | `backend/try_track_fps.py`: `STEP` skips frames; prints frames read/processed, avg boxes, unique IDs, empty frames, avg ms (warm-up call excluded) | `measure tracking at different frame rates` |
+
+### Concepts learned
+
+- `track` = `predict` + matching boxes to the previous call's boxes by **overlap (IoU)**. Like a JOIN between frame t−1 and t on "boxes overlap most".
+- `persist=True` keeps tracker state inside the model between calls (like a C `static`). `persist=False` → a new tracker every call → IDs are just 1..N per frame (`ROW_NUMBER()`, not a primary key).
+- `r.boxes.id` is `None` when nothing is confirmed. Check with `is None`, not `== None` (NumPy's `==` compares element-wise).
+- **Tensors in sets/dicts are compared by identity**, even 0-d ones from `for i in tensor`. Convert with `.int().tolist()` at the boundary. `set.add(x)` adds one item; `set.update(iterable)` adds each.
+- A variable assigned in a loop keeps only the **last** value; averages need running sums (`AVG = SUM / COUNT`). Counters go **before** the loop; check `ok` **before** counting anything.
+- Python has no block scope: a `for i in ...` inside the loop overwrote the frame index `i`. Use descriptive names.
+- `cv2.waitKey(1)` is what lets the window repaint (like returning control to the browser's event loop). Benchmark with `time.perf_counter()` and exclude the warm-up call (~11 s).
+- **ID switches / fragmentation:** one vehicle can get several IDs (occlusion, far-away flicker, leaving the frame). That's why we deduplicate by plate + camera + time window.
+- **New tracks are hidden until confirmed** by a match on the next call; unmatched candidates are deleted at once. IDs are used up by candidates, so IDs have gaps (up to 741 for 113 shown). Count with a set, never `max(id)`.
+- A metric can "improve" for a bad reason (unique IDs 113 → 30 at low fps). Check it against a second metric.
+
+### Measured (ByteTrack, yolo26n, GPU, test video)
+
+| STEP | fps | avg boxes | unique IDs | empty frames | tracks started → confirmed |
+|---|---|---|---|---|---|
+| 1 | 30 | 10.5 | 113 | 0 | 748 → 113 |
+| 2 | 15 | 10.1 | 76 | 0 | |
+| 4 | 7.5 | 8.2 | 57 | 0 | |
+| 8 | 3.75 | **3.5** | 30 | 9 | 498 → 30 |
+
+Plain `predict` on every 8th frame still finds 10.7 vehicles: at low fps the **tracker** drops them (cars move too far to overlap, so candidates are never confirmed). Time per `track` call: ~22 ms at any frame rate.
+
+### Decision: send ~10 fps per camera (to be measured in Step 6)
+
+- The ~3.8 fps from Lab 2C comes from our own `FRAME_INTERVAL_MS = 250` sleep in `camera.ts`, not a hardware limit.
+- GPU budget: 1000 ms / 22 ms ≈ 45 frames/s **shared by all cameras** → ~11 fps each for 4 cameras. Leave headroom (upload, JPEG decode, Gemini later) → aim for **~8–10 fps**.
+- Later optimisation: batch frames from several cameras into one `predict` call.
+
+---
+
 ## How to resume
 
 ```powershell
@@ -164,8 +205,9 @@ Plan:
 1. ✅ Install Ultralytics into the backend venv (Step 0).
 2. **Test YOLO alone first** with a small Python script on the video file, with no FastAPI and no browser (same habit as Lab 2).
    - ✅ 1A: detect vehicles in one frame
-   - **▶ 1B (next):** `model.track(..., persist=True, tracker="bytetrack.yaml")` over the whole video with `stream=True`, IDs in a live `cv2.imshow` window
-   - 1C: experiment: every frame vs. every 8th frame (~4 fps); count boxes and unique IDs, time each call
+   - ✅ 1B: track through the whole video, IDs in a live window
+   - ✅ 1C: frame-rate experiment → decision: ~10 fps per camera
+   - **▶ Next: Step 2, YOLO inside FastAPI** (load the model once at startup, not per request; `def` endpoint)
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
