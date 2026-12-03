@@ -1,3 +1,6 @@
 fastapi[standard]
 ultralytics
 lap
+opencv-python
+numpy
+
