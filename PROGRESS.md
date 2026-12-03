@@ -176,6 +176,38 @@ Plain `predict` on every 8th frame still finds 10.7 vehicles: at low fps the **t
 
 ---
 
+## Day 6 (2026-12-03)
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| Lab 3 Step 2A | `/api/detect` decodes the upload (`np.frombuffer` + `cv2.imdecode`) and runs YOLO; plain `def` endpoint; 400 for empty / undecodable uploads; `vehicle_count` in the response | `04edeb3` (committed together with the backlog entries) |
+| Lab 3 Step 2B-1 | `KNOWN_CAMERAS`, `models` and `locks` dicts (one tracker + one lock per camera, created at startup); 404 for unknown cameras, checked first; `track` with `persist=True` + ByteTrack; `track_ids` in the response (`[]` when none) | `04edeb3` |
+
+Swagger/curl checks that pass: `raw0.jpg` → 13 vehicles, IDs 1..13, same IDs when sent again · black image → 0 vehicles, `[]` · unknown camera → 404 · empty file → 400 · non-image → 400.
+
+### Concepts learned
+
+- Load the model **once at module level**, not per request (per request = new tracker every frame + seconds of loading).
+- **`def` vs `async def`:** YOLO in an `async def` blocked `/api/health` for 1.77 s; in a `def` (thread pool) it answered in 3 ms. In a `def`, read uploads with `frame.file.read()`.
+- `np.frombuffer` views bytes as a `uint8` array (like casting a `char*`); `cv2.imdecode` turns JPEG bytes into a BGR frame. It returns `None` for garbage but **raises** for empty bytes, so check `if not data` first.
+- **4xx = the client's mistake, 5xx = a server bug.** Uncaught exceptions become 500; the traceback is in the server terminal, not in the response.
+- `None` ≠ empty: `b''` is a value with no content (SQL `''` vs `NULL`).
+- **Race conditions:** two threads tracking on the same model corrupt its state → one `threading.Lock` per camera (`with` = `std::lock_guard`). Creating models on demand is a check-then-act race → create them all at startup. Rule: one camera = one sender.
+- Check cheap things first (camera ID before reading/decoding the upload).
+- A variable assigned only inside an `if` doesn't exist on the other path (`UnboundLocalError`; in C it would be an uninitialised variable).
+- Frontend and backend can't import each other's code; they only share HTTP + JSON. The backend should own shared data (see `BACKLOG.md`).
+- Check `git status` after `git add`, before committing.
+
+### Measured (prototype, browser-sized 360×640 JPEGs over HTTP)
+
+- First request ever: ~9 s (startup); first request for a new camera: 0.34 s; normal request: ~24 ms (21 ms YOLO).
+- 10 fps (every 3rd frame): 8.8 vehicles/frame. Two cameras at once: identical results, 31–32 ms per request (shared GPU).
+- curl to `localhost` costs ~200 ms extra on Windows (tries IPv6 first); use `127.0.0.1` when timing with curl.
+
+---
+
 ## How to resume
 
 ```powershell
@@ -207,7 +239,10 @@ Plan:
    - ✅ 1A: detect vehicles in one frame
    - ✅ 1B: track through the whole video, IDs in a live window
    - ✅ 1C: frame-rate experiment → decision: ~10 fps per camera
-   - **▶ Next: Step 2, YOLO inside FastAPI** (load the model once at startup, not per request; `def` endpoint)
+   - ✅ Step 2A: YOLO in `/api/detect` (decode, `def`, 400s)
+   - ✅ Step 2B-1: one tracker + lock per camera, 404, `track_ids`
+   - **▶ Next: Step 2B-2:** `backend/send_frames.py` sends the video like the browser does (every Nth frame, resized to 640, JPEG, `httpx` POST); run two cameras at once and compare with the numbers above
+   - Then 2C: full vehicle list in the response (ID, label, confidence, box) · 2D: warm up the models at startup
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
