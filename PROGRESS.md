@@ -208,6 +208,25 @@ Swagger/curl checks that pass: `raw0.jpg` → 13 vehicles, IDs 1..13, same IDs w
 
 ---
 
+## Day 7 (2026-12-05)
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| Lab 3 Step 2B-2 | `backend/send_frames.py cam-1 3`: plays the browser's role (every Nth frame → resize to 640 → JPEG 80 → `httpx` POST). Result at 10 fps: 173 sent, 8.77 vehicles/frame, 64 unique IDs, ~28 ms per request. | `Lab 3 Step 2B-2: send_frames.py test client` |
+
+### Concepts learned
+
+- `cv2.resize` takes `(width, height)`; `frame.shape` is `(height, width, 3)`. `cv2.imencode` is the opposite of `imdecode` (and of `toBlob`), and returns `(ok, buffer)`.
+- `httpx` ↔ `fetch`: `data=` / `files=` ≈ `FormData`; `raise_for_status()` raises on 4xx/5xx itself (`fetch` doesn't). One `httpx.Client` around the loop reuses the connection (like a connection pool).
+- JSON IDs are already plain `int`s, so they go straight into a set (`.update(list)`).
+- Bracket the divisor: `total / (n - 1)`, not `total / n - 1`.
+- Timings vary run to run (other programs, GPU clocks, server state). Compare several runs; one number is noise.
+- **Stale tracker state:** a second run without restarting the server showed **0 vehicles on its first frame** and IDs from ~469, because the tracker didn't know the video started over (only a brand-new tracker confirms everything on its first frame). → `BACKLOG.md`: reset the tracker per session, decide in Step 6.
+
+---
+
 ## How to resume
 
 ```powershell
@@ -241,8 +260,8 @@ Plan:
    - ✅ 1C: frame-rate experiment → decision: ~10 fps per camera
    - ✅ Step 2A: YOLO in `/api/detect` (decode, `def`, 400s)
    - ✅ Step 2B-1: one tracker + lock per camera, 404, `track_ids`
-   - **▶ Next: Step 2B-2:** `backend/send_frames.py` sends the video like the browser does (every Nth frame, resized to 640, JPEG, `httpx` POST); run two cameras at once and compare with the numbers above
-   - Then 2C: full vehicle list in the response (ID, label, confidence, box) · 2D: warm up the models at startup
+   - ✅ Step 2B-2: `send_frames.py` (Test 2, two cameras at once, not run yet: expect both 173 / ~8.8 / 64 at ~31 ms)
+   - **▶ Next:** run Test 2 (restart the server first), then 2C: full vehicle list in the response (ID, label, confidence, box) · 2D: warm up the models at startup
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
