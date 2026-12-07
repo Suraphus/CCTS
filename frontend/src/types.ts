@@ -1,3 +1,10 @@
+export interface Vehicle {
+    track_id: number;
+    label: string;
+    confidence: number;
+    box: number[];
+}
+
 export interface CameraPoint {
     id: string;
     name: string;
@@ -11,4 +18,5 @@ export interface DetectResponse {
     content_type: string | null;
     size_bytes: number;
     received_at: string;
+    vehicles: Vehicle[];
 }

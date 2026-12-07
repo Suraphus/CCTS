@@ -58,13 +58,13 @@ with httpx.Client(base_url="http://127.0.0.1:8000") as client:
         
         body = res.json()
 
-        for t in body["track_ids"]:
-            unique_ids.add(t)
+        ids = [v["track_id"] for v in body["vehicles"]]
+        unique_ids.update(ids)
 
-        total_vehicles += body["vehicle_count"]
+        total_vehicles += len(body["vehicles"])
 
         if frame_sent <= 3:
-            print(body["track_ids"])
+            print(ids)
 
         frame_index += 1
 

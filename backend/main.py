@@ -19,6 +19,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+class Vehicle(BaseModel):
+    track_id: int
+    label: str
+    confidence: float
+    box: list[int]
 
 class DetectResponse(BaseModel):
     camera_id: str
@@ -26,8 +31,7 @@ class DetectResponse(BaseModel):
     content_type: str | None
     size_bytes: int
     received_at: datetime
-    vehicle_count: int
-    track_ids: list[int]
+    vehicles: list[Vehicle]
 
 KNOWN_CAMERAS = {"cam-1", "cam-2", "cam-3", "cam-4"}
 models = {cam: YOLO("yolo26n.pt") for cam in KNOWN_CAMERAS} 
@@ -62,13 +66,20 @@ def detect(camera_id: str = Form(), frame: UploadFile = File()) -> DetectRespons
         results = model.track(image, persist=True, verbose=False, classes=[2, 3, 5, 7], tracker="bytetrack.yaml")
  
     r = results[0]
-    vehicle_count = len(r.boxes)
 
-    track_ids = []
+    vehicles = []
+
 
     if r.boxes.id is not None:
-        track_ids = r.boxes.id.int().tolist()
-
+        for track_id, cls, confidence, box in zip(r.boxes.id.int().tolist(),
+                                                    r.boxes.cls.tolist(), 
+                                                    r.boxes.conf.tolist(),
+                                                    r.boxes.xyxy.int().tolist()):
+            label = model.names[int(cls)]
+            vehicles.append(Vehicle(track_id=track_id,
+                                    label=label,
+                                    confidence=round(confidence,2),
+                                    box=box))
     
     return DetectResponse(
         camera_id=camera_id,
@@ -76,6 +87,5 @@ def detect(camera_id: str = Form(), frame: UploadFile = File()) -> DetectRespons
         content_type=frame.content_type,
         size_bytes=size,
         received_at=date,
-        vehicle_count=vehicle_count,
-        track_ids=track_ids,
+        vehicles= vehicles,
     )
