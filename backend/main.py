@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timezone
 import threading
 
@@ -10,7 +11,27 @@ from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI(title="CCTS Backend")
+from contextlib import asynccontextmanager
+
+KNOWN_CAMERAS = {"cam-1", "cam-2", "cam-3", "cam-4"}
+models = {cam: YOLO("yolo26n.pt") for cam in KNOWN_CAMERAS} 
+locks = {cam: threading.Lock() for cam in KNOWN_CAMERAS}
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # ── runs ONCE at startup, before the first request is accepted ──
+    frame_zero = np.zeros((640, 360, 3), dtype=np.uint8)   # height 640, width 360, 3 colour channels, all 0 = black
+    t0 = time.perf_counter()
+    print("Warming Models Up ......")
+    for model in models.values():
+        model.predict(frame_zero, verbose = False) 
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+    print(f"Pre-load elapsed : {elapsed_ms:.0f}")
+    yield
+    # ── runs ONCE at shutdown (Ctrl+C) ──
+    print("Shutting down")
+
+app = FastAPI(title="CCTS Backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,11 +53,6 @@ class DetectResponse(BaseModel):
     size_bytes: int
     received_at: datetime
     vehicles: list[Vehicle]
-
-KNOWN_CAMERAS = {"cam-1", "cam-2", "cam-3", "cam-4"}
-models = {cam: YOLO("yolo26n.pt") for cam in KNOWN_CAMERAS} 
-locks = {cam: threading.Lock() for cam in KNOWN_CAMERAS}
-
 
 @app.get("/api/health")  # decorator: "call this function for GET /api/health"
 def health() -> dict[str, str]:
