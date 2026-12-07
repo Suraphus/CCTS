@@ -227,6 +227,30 @@ Swagger/curl checks that pass: `raw0.jpg` → 13 vehicles, IDs 1..13, same IDs w
 
 ---
 
+## Days 8–9 (2026-12-07 → 2026-12-08)
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| Test 2: two cameras at once | cam-2 and cam-4 in parallel: both 173 sent / 8.78 vehicles / 64 IDs, first IDs `[1..13]`, ~32 ms (vs ~25 ms alone: shared GPU). Trackers are independent, locks don't block each other. | n/a |
+| Lab 3 Step 2C | `Vehicle` model (`track_id`, `label`, `confidence`, `box` = xyxy ints) and `vehicles: list[Vehicle]` in `DetectResponse`; removed duplicated `vehicle_count` / `track_ids`; `send_frames.py` and `types.ts` updated, `npx tsc` 0 errors | `Lab 3 Step 2C: return the full vehicle list` |
+| Lab 3 Step 2D | `lifespan` warms each model with `predict` on a black 640×360 image at startup (~3.6 s). First request: 2.9 s → 0.3 s, IDs still `[1..13]` | `Lab 3 Step 2D: warm up models at startup` |
+
+### Concepts learned
+
+- Nested Pydantic models = struct in a struct / one-to-many. Build them with **named** arguments; a plain list isn't a `Vehicle`. Pydantic validates the **response** too (rejected `confidence: int` for 0.88 and float boxes), which is a feature.
+- Don't store the same fact twice (`vehicle_count` = `len(vehicles)`). Removing fields is a **breaking change**: every client (`send_frames.py`, `types.ts`) must follow. Python `int`/`float` → TS `number`.
+- Box coordinates are in pixels of the **uploaded** image (360×640), not the video element. The browser must scale them.
+- `fastapi dev` = reloader process + worker. If the worker dies during a reload, the port stays open but nothing answers (requests time out). Read the terminal, Ctrl+C, restart. Use `fastapi run` when not editing.
+- `lifespan`: code before `yield` runs once at startup (requests wait for it), after `yield` once at shutdown (like `__enter__`/`__exit__`, RAII). Define it before `app = FastAPI(lifespan=...)`.
+- Warm up with `predict`, **not `track`**: a `track` warm-up used up the tracker's "frame 1" on a black image, so the first real frame returned `[]`. A warm-up must not change state real requests depend on (cache with `SELECT`, never `INSERT`).
+- A second `app = FastAPI(...)` silently replaced the one with `lifespan` (lost reference again).
+- `print` to a file is buffered, so log order in a file can differ from the real order.
+- **Memory:** each server with 4 models + PyTorch uses ~3.4 GB of commit. With two servers + apps, Windows' commit limit (RAM + page file, 24 GB) was nearly full and OpenCV failed with "Insufficient memory". Watch Task Manager → Memory → Committed.
+
+---
+
 ## How to resume
 
 ```powershell
@@ -260,8 +284,10 @@ Plan:
    - ✅ 1C: frame-rate experiment → decision: ~10 fps per camera
    - ✅ Step 2A: YOLO in `/api/detect` (decode, `def`, 400s)
    - ✅ Step 2B-1: one tracker + lock per camera, 404, `track_ids`
-   - ✅ Step 2B-2: `send_frames.py` (Test 2, two cameras at once, not run yet: expect both 173 / ~8.8 / 64 at ~31 ms)
-   - **▶ Next:** run Test 2 (restart the server first), then 2C: full vehicle list in the response (ID, label, confidence, box) · 2D: warm up the models at startup
+   - ✅ Step 2B-2: `send_frames.py`; Test 2 (two cameras at once) passed
+   - ✅ Step 2C: full vehicle list in the response
+   - ✅ Step 2D: warm-up at startup
+   - **▶ Next: Step 6, the camera page draws the boxes** over the `<video>` (canvas overlay, scale boxes from 360×640 to the displayed size), raise the loop to ~10 fps (`FRAME_INTERVAL_MS`), decide the tracker reset on Start (see `BACKLOG.md`), check whether the browser pays the `localhost` ~200 ms penalty
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
