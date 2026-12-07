@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):
     for model in models.values():
         model.predict(frame_zero, verbose = False) 
     elapsed_ms = (time.perf_counter() - t0) * 1000
-    print(f"Pre-load elapsed : {elapsed_ms:.0f}")
+    print(f"Pre-load elapsed : {elapsed_ms:.0f} ms")
     yield
     # ── runs ONCE at shutdown (Ctrl+C) ──
     print("Shutting down")
