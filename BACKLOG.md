@@ -1,7 +1,7 @@
 # Backlog (after the labs)
 - [ ] Theme switch button (light/dark map + toolbar). Watch out: setStyle removes the route layer
 - [ ] Capture loop: retry automatically with increasing delays (backoff) when the backend is down, instead of stopping
-- [ ] Capture loop: sleep only for what's left of the 250 ms (`Math.max(0, 250 - elapsed)`) to hit exactly 4 fps
+- [x] Capture loop: sleep only for what's left of the period (`Math.max(0, FRAME_PERIOD_MS - elapsed)`). Done in Step 6B at 100 ms (~10 fps)
 - [ ] Rename `cameras.ts` (data) so it's not confused with `camera.ts` (page), e.g. `cameraData.ts`
 - [ ] Navigation links between the Monitor and Camera pages
 - [ ] One source of truth for cameras: the backend owns the list (SQLite `cameras` table) and serves `GET /api/cameras`; the camera page fills its dropdown from it, replacing `cameras.ts` and the hard-coded `KNOWN_CAMERAS` in `main.py`
@@ -10,6 +10,7 @@
   - `tracker="botsort.yaml"`: at 3.75 fps it kept 4.8 boxes/frame vs ByteTrack's 3.5. What about at 10 fps?
   - ByteTrack tuning (custom yaml: looser `match_thresh`, longer `track_buffer`): more boxes, but watch for ID swaps
   - `FRAME_PERIOD_MS` as a setting (15 fps when there are few cameras); GPU budget ≈ 45 frames/s shared by all cameras
+  - Bigger uploads: the browser shrinks frames to 640 px, so `imgsz` 960 can't help (Day 4: 640 → 13.3, 960 → 20.1 vehicles/frame on full-size frames). Try uploading 960 px + `imgsz=960`: more vehicles vs. bandwidth and ms
   - Later / bigger: TensorRT export, batching frames from several cameras into one `predict`
-- [ ] **Reset a camera's tracker when a new session starts** (page reload, Stop → Start, new video, long pause). Measured: a second run without reset showed 0 vehicles on its first frame and continued IDs from ~469. Options: `POST /api/cameras/{id}/reset` called on Start, a session ID sent with each frame, or auto-reset after N seconds without frames. Decide in Step 6.
+- [x] **Reset a camera's tracker when a new session starts.** Done in Step 6C: `POST /api/cameras/{id}/reset` on Start and on a new video. Still open: auto-reset after a long pause (N seconds without frames)
 - [ ] Generate the TypeScript API types (`DetectResponse`, ...) from FastAPI's `/openapi.json` instead of copying them by hand

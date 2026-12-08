@@ -251,6 +251,30 @@ Swagger/curl checks that pass: `raw0.jpg` → 13 vehicles, IDs 1..13, same IDs w
 
 ---
 
+## Days 10–11 (2026-12-08 → 2026-12-09)
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| Lab 3 Step 6A: boxes overlay | `image_width` / `image_height` in `DetectResponse`; `<canvas id="overlay">` on top of the `<video>` in a `.video-wrap` (relative / absolute, `pointer-events: none`); `overlay.ts` `drawVehicles()` does the letterbox maths and draws `track_id label` boxes. Single frame lines up exactly. | `620ec5e` |
+| Lab 3 Step 6B: ~10 fps | `FRAME_PERIOD_MS = 100`; the loop sleeps only for what's left (`Math.max(0, period - elapsed)`); stats show sent / fps / last request ms. Browser: ~9.5 fps, ~30 ms per request. | `60c596a` |
+| Lab 3 Step 6C: tracker reset | `POST /api/cameras/{camera_id}/reset` (404 for unknown cameras; works for a camera that never tracked). `send_frames.py` resets first: two runs in a row both give IDs `[1..13]`, 173 / 8.78 / 64. Browser: Start resets, then starts the loop; new video mid-run resets too. | `791165e`, `6afcfb4` |
+
+### Concepts learned
+
+- **Canvas drawing size vs CSS size:** `canvas.width` / `height` are pixels you draw on; CSS only stretches them. Set `canvas.width = canvas.clientWidth` before drawing, or the boxes are scaled twice.
+- **Letterbox maths** (`object-fit: contain`): `fit = min(cw / vw, ch / vh)`, shown size = video size × fit, offset = (canvas − shown) / 2, then scale boxes by shown size / uploaded image size.
+- At 4 fps the boxes visibly lag and miss vehicles; at 10 fps they follow much better (decision from Step 1C confirmed by eye).
+- Chrome does **not** pay the ~200 ms `localhost` penalty that `curl` does on Windows (~28 ms requests).
+- Chrome throttles timers in background tabs, so the loop slows down when the tab is hidden.
+- **Every `await` opens a gap where other code can run.** Three races in one step: double-click on Start (disable the button *before* the `await`), the dropdown changing mid-run (lock it, and read `cameraId` once at Start and pass it in), the order of "new video" vs "reset" (change `src` first, then reset, so mixed frames land in the tracker that gets wiped).
+- After `video.src` changes, `videoWidth` is 0 for ~15 ms. That's "not ready yet", not an error: skip the frame (`sleep` **before** `continue`, or the loop spins and freezes the tab) and show `loading` so the screen tells the truth.
+- `if` without braces: only the next statement belongs to it (like C, unlike Python's indentation). Always use `{}`.
+- REST path parameters (`/api/cameras/{camera_id}/reset`): the ID lives in the URL, so don't send it again in a body.
+
+---
+
 ## How to resume
 
 ```powershell
@@ -287,7 +311,10 @@ Plan:
    - ✅ Step 2B-2: `send_frames.py`; Test 2 (two cameras at once) passed
    - ✅ Step 2C: full vehicle list in the response
    - ✅ Step 2D: warm-up at startup
-   - **▶ Next: Step 6, the camera page draws the boxes** over the `<video>` (canvas overlay, scale boxes from 360×640 to the displayed size), raise the loop to ~10 fps (`FRAME_INTERVAL_MS`), decide the tracker reset on Start (see `BACKLOG.md`), check whether the browser pays the `localhost` ~200 ms penalty
+   - ✅ Step 6A: boxes overlay on the camera page
+   - ✅ Step 6B: ~10 fps loop
+   - ✅ Step 6C: tracker reset on Start / new video
+   - **▶ Next (choose at the start of the session):** the `BACKLOG.md` experiment session (FP16, BoT-SORT, ByteTrack tuning, bigger uploads), or Lab 3b (Gemini crops). Still open from Day 4: the browser uploads 640 px frames, so a bigger `imgsz` can't help yet.
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
@@ -315,7 +342,7 @@ These are fixes to the original plan (`plan_roadmap.md`) to keep in mind:
 
 ## Overall progress
 
-- Frontend: about 45% (map foundation + Camera Node page with capture loop done; live alerts, WebSocket, boxes overlay still to do)
-- Backend: about 15% (FastAPI skeleton + upload endpoint; no AI, database or WebSocket yet)
-- AI pipeline: about 15% (GPU install done, single-frame detection works in a standalone script; tracking next)
+- Frontend: about 55% (map foundation + Camera Node page with ~10 fps capture loop, boxes overlay and tracker reset; live alerts and WebSocket still to do)
+- Backend: about 30% (YOLO + ByteTrack per camera in `/api/detect`, warm-up, reset endpoint; no database or WebSocket yet)
+- AI pipeline: about 35% (detection + tracking live end to end; Gemini crops next)
 - See `BACKLOG.md` for post-lab ideas.
