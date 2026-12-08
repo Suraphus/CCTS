@@ -88,6 +88,7 @@ async function captureLoop(cameraId: string): Promise<void> {
     const loopStarted = performance.now();
     while (running) {
         if (video.videoWidth === 0) {
+            stats.textContent = "Waiting for video ....";
             await sleep(FRAME_PERIOD_MS);
             continue;
         }
