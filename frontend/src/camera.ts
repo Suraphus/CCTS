@@ -3,12 +3,14 @@ import { getEl } from './dom.ts';
 import { CAMERAS } from './cameras.ts';
 import { captureFrame } from './capture.ts';
 import { sendFrame } from './api.ts';
+import { drawVehicles } from './overlay.ts';
 
 const fileInput = getEl<HTMLInputElement>('#video-file');
 const cameraSelect = getEl<HTMLSelectElement>('#camera-select');
 const video = getEl<HTMLVideoElement>('#video');
 const btnSend = getEl<HTMLButtonElement>('#btn-send');
 const output = getEl<HTMLPreElement>('#output');
+const overlay = getEl<HTMLCanvasElement>('#overlay');
 
 // ✍️ A: fill the <select> with one <option> per camera
 //    for each cam: const option = document.createElement('option');
@@ -38,6 +40,7 @@ btnSend.addEventListener('click', async () => {
         const frame = await captureFrame(video);
         const result = await sendFrame(cameraSelect.value, frame);
         output.textContent = JSON.stringify(result, null, 2);
+        drawVehicles(overlay, video, result);
     } catch (err) {
         output.textContent = `❌ ${err}`;
         console.error(err);
@@ -73,6 +76,7 @@ async function captureLoop(): Promise<void> {
             const result = await sendFrame(cameraSelect.value, frame);
             sent++;
             const elapsed = Math.round(performance.now() - started);
+            drawVehicles(overlay, video, result);
             output.textContent = JSON.stringify(result, null, 2);
             stats.textContent = `Sent ${sent} · last request ${elapsed} ms`;
         } catch (err) {
@@ -95,4 +99,5 @@ btnStop.addEventListener('click', () => {
     stats.textContent = 'Stopping…';
     setRunning(false);
 });
+
 

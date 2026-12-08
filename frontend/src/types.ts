@@ -19,4 +19,6 @@ export interface DetectResponse {
     size_bytes: number;
     received_at: string;
     vehicles: Vehicle[];
+    image_width: number;
+    image_height: number;
 }

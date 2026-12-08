@@ -53,6 +53,8 @@ class DetectResponse(BaseModel):
     size_bytes: int
     received_at: datetime
     vehicles: list[Vehicle]
+    image_width: int
+    image_height: int
 
 @app.get("/api/health")  # decorator: "call this function for GET /api/health"
 def health() -> dict[str, str]:
@@ -104,4 +106,6 @@ def detect(camera_id: str = Form(), frame: UploadFile = File()) -> DetectRespons
         size_bytes=size,
         received_at=date,
         vehicles= vehicles,
+        image_width=image.shape[1],
+        image_height=image.shape[0],
     )
