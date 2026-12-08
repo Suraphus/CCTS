@@ -18,6 +18,8 @@ unique_ids = set()
 cap = cv2.VideoCapture("C:/Users/Surap/Downloads/13450758_1080_1920_30fps.mp4")
 
 with httpx.Client(base_url="http://127.0.0.1:8000") as client:
+    res = client.post(f"/api/cameras/{camera_id}/reset")
+    res.raise_for_status()
     while True:
         ok, frame = cap.read()
 

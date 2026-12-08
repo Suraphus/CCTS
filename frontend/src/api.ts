@@ -17,3 +17,11 @@ export async function sendFrame(cameraId: string, frame: Blob): Promise<DetectRe
 
     return (await res.json()) as DetectResponse;
 }
+
+export async function resetCamera(cameraId: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/api/cameras/${cameraId}/reset`, { method: 'POST' });
+
+    if (!res.ok) {
+        throw new Error(`Server error ${res.status}: ${await res.text()}`);
+    }
+}

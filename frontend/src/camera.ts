@@ -4,6 +4,7 @@ import { CAMERAS } from './cameras.ts';
 import { captureFrame } from './capture.ts';
 import { sendFrame } from './api.ts';
 import { drawVehicles } from './overlay.ts';
+import { resetCamera } from './api.ts';
 
 const fileInput = getEl<HTMLInputElement>('#video-file');
 const cameraSelect = getEl<HTMLSelectElement>('#camera-select');
@@ -11,6 +12,7 @@ const video = getEl<HTMLVideoElement>('#video');
 const btnSend = getEl<HTMLButtonElement>('#btn-send');
 const output = getEl<HTMLPreElement>('#output');
 const overlay = getEl<HTMLCanvasElement>('#overlay');
+
 
 // ✍️ A: fill the <select> with one <option> per camera
 //    for each cam: const option = document.createElement('option');
@@ -25,11 +27,24 @@ for (const cam of CAMERAS) {
 
 
 // B: when a file is chosen, play it
-fileInput.addEventListener('change', () => {
+fileInput.addEventListener('change', async () => {
+    const cameraId = cameraSelect.value;
+
     const file = fileInput.files?.[0];
     if (file === undefined) return;
+
     video.src = URL.createObjectURL(file);   // a temporary local URL for the file; nothing is uploaded
     video.play();
+
+    if (running) {
+        try {
+            await resetCamera(cameraId);
+        }
+        catch (err) {
+            output.textContent = `❌ Reset failed: ${err}`;
+            console.error(err);
+        }
+    }
 });
 
 // ✍️ C: when btnSend is clicked:
@@ -61,20 +76,26 @@ let running = false;
 
 function setRunning(value: boolean): void {
     running = value;
+    cameraSelect.disabled = value;
     btnStop.disabled = !value;
     if (value) {
         btnStart.disabled = true; // Start is only re-enabled when the loop really ends (captureLoop)
     }
 }
 
-async function captureLoop(): Promise<void> {
+async function captureLoop(cameraId: string): Promise<void> {
     let sent = 0;
     const loopStarted = performance.now();
     while (running) {
+        if (video.videoWidth === 0) {
+            await sleep(FRAME_PERIOD_MS);
+            continue;
+        }
+
         const started = performance.now();
         try {
             const frame = await captureFrame(video);
-            const result = await sendFrame(cameraSelect.value, frame);
+            const result = await sendFrame(cameraId, frame);
             sent++;
             const elapsed = Math.round(performance.now() - started);
             drawVehicles(overlay, video, result);
@@ -93,9 +114,21 @@ async function captureLoop(): Promise<void> {
     btnStart.disabled = false;
 }
 
-btnStart.addEventListener('click', () => {
-    setRunning(true);
-    void captureLoop();
+btnStart.addEventListener('click', async () => {
+    btnStart.disabled = true;
+    const cameraId = cameraSelect.value;
+    try {
+        await resetCamera(cameraId);
+        setRunning(true);
+        void captureLoop(cameraId);
+    }
+    catch (err) {
+        output.textContent = `❌ Reset failed: ${err}`;
+        console.error(err);
+        btnStart.disabled = false;
+
+    }
+
 });
 
 btnStop.addEventListener('click', () => {

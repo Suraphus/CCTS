@@ -109,3 +109,17 @@ def detect(camera_id: str = Form(), frame: UploadFile = File()) -> DetectRespons
         image_width=image.shape[1],
         image_height=image.shape[0],
     )
+
+@app.post("/api/cameras/{camera_id}/reset")
+def reset_camera(camera_id: str) -> dict[str, str]:
+    if camera_id not in KNOWN_CAMERAS:
+        raise HTTPException(status_code=404, detail=f"Unknown camera: {camera_id}")
+
+    with locks[camera_id]:
+        model = models[camera_id]
+        predictor = getattr(model, "predictor", None)
+        if predictor is not None:
+            for tracker in getattr(predictor, "trackers", []):
+                tracker.reset()
+    
+    return {"status": "reset", "camera_id": camera_id}
