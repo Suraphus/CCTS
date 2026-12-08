@@ -5,5 +5,11 @@
 - [ ] Rename `cameras.ts` (data) so it's not confused with `camera.ts` (page), e.g. `cameraData.ts`
 - [ ] Navigation links between the Monitor and Camera pages
 - [ ] One source of truth for cameras: the backend owns the list (SQLite `cameras` table) and serves `GET /api/cameras`; the camera page fills its dropdown from it, replacing `cameras.ts` and the hard-coded `KNOWN_CAMERAS` in `main.py`
+- [ ] **Experiment: more fps / better tracking** (measure each with `send_frames.py` at 10 fps: avg boxes, unique IDs, ms per request; change one thing at a time). Free memory first (stop other servers, ~3 GB needed).
+  - `half=True` (FP16 on the RTX 2080's tensor cores): ms per frame ↓, same boxes?
+  - `tracker="botsort.yaml"`: at 3.75 fps it kept 4.8 boxes/frame vs ByteTrack's 3.5. What about at 10 fps?
+  - ByteTrack tuning (custom yaml: looser `match_thresh`, longer `track_buffer`): more boxes, but watch for ID swaps
+  - `FRAME_PERIOD_MS` as a setting (15 fps when there are few cameras); GPU budget ≈ 45 frames/s shared by all cameras
+  - Later / bigger: TensorRT export, batching frames from several cameras into one `predict`
 - [ ] **Reset a camera's tracker when a new session starts** (page reload, Stop → Start, new video, long pause). Measured: a second run without reset showed 0 vehicles on its first frame and continued IDs from ~469. Options: `POST /api/cameras/{id}/reset` called on Start, a session ID sent with each frame, or auto-reset after N seconds without frames. Decide in Step 6.
 - [ ] Generate the TypeScript API types (`DetectResponse`, ...) from FastAPI's `/openapi.json` instead of copying them by hand
