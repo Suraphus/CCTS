@@ -56,7 +56,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 
-const FRAME_INTERVAL_MS = 250;
+const FRAME_PERIOD_MS = 100;
 let running = false;
 
 function setRunning(value: boolean): void {
@@ -69,6 +69,7 @@ function setRunning(value: boolean): void {
 
 async function captureLoop(): Promise<void> {
     let sent = 0;
+    const loopStarted = performance.now();
     while (running) {
         const started = performance.now();
         try {
@@ -78,13 +79,15 @@ async function captureLoop(): Promise<void> {
             const elapsed = Math.round(performance.now() - started);
             drawVehicles(overlay, video, result);
             output.textContent = JSON.stringify(result, null, 2);
-            stats.textContent = `Sent ${sent} · last request ${elapsed} ms`;
+            const fps = sent / ((performance.now() - loopStarted) / 1000);
+            stats.textContent = `Sent ${sent} · ${fps.toFixed(1)} fps · last request ${elapsed} ms`;
         } catch (err) {
             output.textContent = `❌ ${err}`;
             console.error(err);
             setRunning(false);
         }
-        await sleep(FRAME_INTERVAL_MS);
+        const workElapsed = Math.round(performance.now() - started);
+        await sleep(Math.max(0, FRAME_PERIOD_MS - workElapsed));
     }
     stats.textContent = `Stopped after ${sent} frames`;
     btnStart.disabled = false;

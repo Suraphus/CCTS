@@ -31,6 +31,6 @@ export function drawVehicles(canvas: HTMLCanvasElement, video: HTMLVideoElement,
         const h = (y2 - y1) * sy
 
         ctx.strokeRect(x, y, w, h)
-        ctx.fillText(`${v.track_id} ${v.label}`, x, y - 4)
+        ctx.fillText(`${v.track_id} ${v.label}`, x + (w / 4), y - 4)
     }
 }
