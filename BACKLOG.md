@@ -5,12 +5,11 @@
 - [ ] Rename `cameras.ts` (data) so it's not confused with `camera.ts` (page), e.g. `cameraData.ts`
 - [ ] Navigation links between the Monitor and Camera pages
 - [ ] One source of truth for cameras: the backend owns the list (SQLite `cameras` table) and serves `GET /api/cameras`; the camera page fills its dropdown from it, replacing `cameras.ts` and the hard-coded `KNOWN_CAMERAS` in `main.py`
-- [ ] **Experiment: more fps / better tracking** (measure each with `send_frames.py` at 10 fps: avg boxes, unique IDs, ms per request; change one thing at a time). Free memory first (stop other servers, ~3 GB needed).
-  - `half=True` (FP16 on the RTX 2080's tensor cores): ms per frame ↓, same boxes?
-  - `tracker="botsort.yaml"`: at 3.75 fps it kept 4.8 boxes/frame vs ByteTrack's 3.5. What about at 10 fps?
-  - ByteTrack tuning (custom yaml: looser `match_thresh`, longer `track_buffer`): more boxes, but watch for ID swaps
+- [x] **Experiment: more fps / better tracking.** Done on Day 12 with `backend/experiment.py` (results in `PROGRESS.md`). Adopted: 960 px uploads + `imgsz 960` + `match_thresh 0.9`. Rejected: FP16 (slower on the nano model), BoT-SORT at 640 (+28% ms). Still open:
+  - BoT-SORT at 960, and BoT-SORT with tuning (not measured yet)
+  - Plug in a tracker from my other tracker project (compare it with `experiment.py` the same way)
   - `FRAME_PERIOD_MS` as a setting (15 fps when there are few cameras); GPU budget ≈ 45 frames/s shared by all cameras
-  - Bigger uploads: the browser shrinks frames to 640 px, so `imgsz` 960 can't help (Day 4: 640 → 13.3, 960 → 20.1 vehicles/frame on full-size frames). Try uploading 960 px + `imgsz=960`: more vehicles vs. bandwidth and ms
-  - Later / bigger: TensorRT export, batching frames from several cameras into one `predict`
+  - Test on a second video with occlusion / crossing traffic (`track_buffer`, ID swaps between touching cars)
+  - Later / bigger: TensorRT export (fixed input size → warm-up at 960), batching frames from several cameras into one `predict`
 - [x] **Reset a camera's tracker when a new session starts.** Done in Step 6C: `POST /api/cameras/{id}/reset` on Start and on a new video. Still open: auto-reset after a long pause (N seconds without frames)
 - [ ] Generate the TypeScript API types (`DetectResponse`, ...) from FastAPI's `/openapi.json` instead of copying them by hand

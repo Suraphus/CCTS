@@ -275,6 +275,46 @@ Swagger/curl checks that pass: `raw0.jpg` → 13 vehicles, IDs 1..13, same IDs w
 
 ---
 
+## Day 12 (2026-12-10): tracking experiments
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| E1: `experiment.py` | Standalone copy of the server pipeline (every 3rd frame → resize → JPEG 80 → decode → `track`), settings via `argparse` (`--step --side --imgsz --fp16 --tracker --show`). Baseline = `send_frames.py` exactly: 173 / 8.78 / 64. Prints boxes per ID and "jumps" (an ID moving > 1 box size between frames). | `3f0bc39` |
+| E2–E3: measurements | Table below | `3f0bc39` |
+| E4: adopted | Server `imgsz=960` + `trackers/bytetrack_match09.yaml` (path from `Path(__file__).parent`); browser and `send_frames.py` upload 960 px. Real server: **14.28 vehicles/frame (was 8.78), 66 IDs, first frame `[1..19]`, ~30 ms per request (was ~25)**. Visual check: more far cars boxed, no ID switches seen. | `3f0bc39` |
+
+### Results (10 fps, yolo26n, GPU)
+
+| Run | Boxes/frame | IDs | Boxes/ID | Jumps | ms | KB/frame |
+|---|---|---|---|---|---|---|
+| 640 baseline (×2) | 8.78 | 64 | 23.7 | | 20.5–20.8 | 57 |
+| 640 `fp16` | 8.84 | 66 | | | 22.6 (slower) | 57 |
+| 640 BoT-SORT | 9.20 | 62 | | | 26.6 | 57 |
+| 960 upload, imgsz 640 | 9.43 | 69 | | | 21.8 | 104 |
+| **960 / 960** | 12.80 | 85 | 26.0 | 1 | 22.8 | 104 |
+| 960 + `match_thresh 0.9` | **14.28** | **66** | **37.4** | 2 | ~22 | 104 |
+| 960 + `match_thresh 0.7` | 10.20 | 149 | 11.9 | | 21.1 | 104 |
+| 960 + `track_buffer` 10 / 60 | ≈12.8 | ≈85 | ≈26 | | ≈ | 104 |
+| 960 + `new_track_thresh 0.5` | 11.38 | 56 | 35.2 | | 21.0 | 104 |
+
+### Concepts learned
+
+- **Predict before you measure**, and measure the noise first: run the baseline several times. Boxes and IDs are deterministic (same input → same output); ms varies ~±1–2 ms within a session, more between sessions.
+- **FP16** (`quantize=16`, which replaced the deprecated `half=True`) = C's `half` vs `float`. It made the nano model *slower*: the GPU maths is only a small part of each call. Optimise the slow part, so measure first.
+- **Where you shrink matters:** JPEG at 960 then shrinking to 640 beat JPEG at 640 (+7%), because shrinking averages away JPEG artefacts that hurt small, far cars.
+- **More unique IDs is ambiguous:** new vehicles (good) or broken tracks (bad). **Boxes per ID** (`COUNT(*) / COUNT(DISTINCT id)`, an ID has at most one box per frame) tells them apart: broken tracks make it fall.
+- `match_thresh` is a **cost** limit (cost = 1 − similarity), so higher = looser. With `fuse_score: True`, similarity = IoU × confidence, so `match_thresh` mostly decides how weak a detection may be and still continue its track (far cars). Cars move only ~0.1 box sizes between frames at 10 fps. My first "fast cars" explanation was wrong until measured.
+- `track_buffer` has no effect here: nothing hides the cars in this video. It would matter at a busy junction.
+- **Our numbers can't see ID swaps** (no new ID is created). Jump detector: distance moved ÷ box size > 1 → suspicious. It still misses swaps between touching cars, so eyes stay the final check.
+- One change at a time: a reused YAML file kept an old change (`new_track_thresh 0.5`). Use one file per experiment, named after the change.
+- Warm-up size doesn't matter in PyTorch (measured: first 960 call ~245 ms after a 640 or a 960 warm-up). With TensorRT (fixed shapes) it would.
+- `Path(__file__).parent / "trackers" / ...` makes a path independent of the current directory (like `fopen` with a relative path in C). After defining a constant, check it's actually used.
+- A comment that contradicts the code is worse than none; recompute numbers in comments (1080×1920 × 0.5 = 540×960).
+
+---
+
 ## How to resume
 
 ```powershell
@@ -282,6 +322,7 @@ Swagger/curl checks that pass: `raw0.jpg` → 13 vehicles, IDs 1..13, same IDs w
 cd D:\dev\CCTS\backend
 .venv\Scripts\Activate.ps1
 python try_yolo.py             # Lab 3 YOLO experiments
+python experiment.py --side 960 --imgsz 960 --tracker trackers/bytetrack_match09.yaml   # measure a setting
 fastapi dev main.py            # http://localhost:8000/docs
 
 # Terminal 2: frontend
@@ -314,7 +355,8 @@ Plan:
    - ✅ Step 6A: boxes overlay on the camera page
    - ✅ Step 6B: ~10 fps loop
    - ✅ Step 6C: tracker reset on Start / new video
-   - **▶ Next (choose at the start of the session):** the `BACKLOG.md` experiment session (FP16, BoT-SORT, ByteTrack tuning, bigger uploads), or Lab 3b (Gemini crops). Still open from Day 4: the browser uploads 640 px frames, so a bigger `imgsz` can't help yet.
+   - ✅ Experiment session (Day 12): 960 px uploads + `imgsz 960` + `match_thresh 0.9` adopted
+   - **▶ Next: Lab 3b**, crop new vehicles and send them to Gemini for colour / type / plate. Needs a Gemini API key from Google AI Studio in `backend/.env` (never committed).
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
