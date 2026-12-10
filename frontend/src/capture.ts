@@ -1,10 +1,10 @@
-const MAX_SIDE = 640;   // YOLO works at 640px; sending bigger images just wastes bandwidth
+const MAX_SIDE = 960; // 960 + imgsz 960: +46% vehicles vs 640 (Lab 3 experiments).
 
 export function captureFrame(video: HTMLVideoElement): Promise<Blob> {
     if (video.videoWidth === 0) {
         throw new Error('Video is not loaded yet');
     }
-    // Scale so the LONGER side is at most 640. Your video is portrait (1080×1920) → 360×640.
+    // Scale so the LONGER side is at most 960. Your video is portrait (1080×1920) → 540×960.
     const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement('canvas');      // an off-screen canvas, never added to the page
     canvas.width = Math.round(video.videoWidth * scale);

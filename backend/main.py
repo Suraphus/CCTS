@@ -13,9 +13,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 KNOWN_CAMERAS = {"cam-1", "cam-2", "cam-3", "cam-4"}
 models = {cam: YOLO("yolo26n.pt") for cam in KNOWN_CAMERAS} 
 locks = {cam: threading.Lock() for cam in KNOWN_CAMERAS}
+
+TRACKER = Path(__file__).parent / "trackers" / "bytetrack_match09.yaml" # / joins paths
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -81,7 +85,7 @@ def detect(camera_id: str = Form(), frame: UploadFile = File()) -> DetectRespons
 
     with locks[camera_id]:
         model = models[camera_id]    
-        results = model.track(image, persist=True, verbose=False, classes=[2, 3, 5, 7], tracker="bytetrack.yaml")
+        results = model.track(image, imgsz=960, persist=True, verbose=False, classes=[2, 3, 5, 7], tracker=str(TRACKER))
  
     r = results[0]
 

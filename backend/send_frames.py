@@ -5,8 +5,7 @@ import cv2
 
 import httpx
 
-MAX_SIDE = 640
-
+MAX_SIDE = 960
 camera_id = sys.argv[1]
 STEP = int(sys.argv[2])
 frame_index = 0
