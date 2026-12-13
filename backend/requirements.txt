@@ -3,4 +3,6 @@ ultralytics
 lap
 opencv-python
 numpy
+google-genai
+python-dotenv
 
