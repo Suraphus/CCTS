@@ -315,6 +315,45 @@ Swagger/curl checks that pass: `raw0.jpg` → 13 vehicles, IDs 1..13, same IDs w
 
 ---
 
+## Days 13–14 (2026-12-13 → 2026-12-14): Lab 3b starts (Gemini)
+
+### Done
+
+| Step | Result | Commit |
+|---|---|---|
+| 3b-0: key + SDK | `.env` added to `backend/.gitignore` **before** creating `backend/.env` (`GEMINI_API_KEY=...`); checked with `git check-ignore -v`. `google-genai` + `python-dotenv` in `requirements.txt`. `try_gemini_models.py` lists the models the key can use. | `20d60a2` |
+| 3b-1: one crop | `try_gemini_crop.py`: frame 0 at full resolution → YOLO `imgsz 960` → biggest box → `frame[y1:y2, x1:x2]` → JPEG 90 → Gemini with `response_schema=VehicleInfo` (`color`, `vehicle_type: Literal[...]`, `plate: str \| None`), `temperature=0`. `resp.parsed` is a real `VehicleInfo`. Model in one constant: `GEMINI_MODEL = "gemini-3.5-flash-lite"`. | `20d60a2` |
+
+### Measurements (same crop: grey SUV close to the camera)
+
+| Model | Time per call | Notes |
+|---|---|---|
+| `gemini-3.8-flash` | **82–116 s** | "thinking" model: 254–665 hidden thought tokens, plus probably queueing on the free tier |
+| `gemini-3.7-flash` | 9.2 s | thinking (397 tokens) |
+| `gemini-3.1-flash-lite` | 2.9 s | |
+| **`gemini-3.5-flash-lite`** | **0.8–1.0 s** | no thinking; same colour / type / plate as the big models on this (easy) crop |
+| `gemini-3.5-flash`, `3.6-flash` | | `503 UNAVAILABLE` (high demand) |
+
+- Same crop, same model, `temperature=0`, three runs: plate `DL03M0946` once, `DD03M0946` twice (and colour `dark grey` once). Other runs varied only in spacing (`DD03 M 0946` vs `DD03M0946`).
+- Free tier for `gemini-3.5-flash-lite`: **15 requests/minute, 250K tokens/minute, 500 requests/day**. One call ≈ 1,100 tokens, so **requests** are the limit. 66 vehicles at 1 call each = 66 / 15 = **4.4 minutes** for a 17-second clip; a 3-crop vote = 13.2 min and only ~2.5 runs per day.
+
+### Concepts learned
+
+- Secrets live in environment variables (`getenv` in C, `os.environ` in Python); `.env` + `load_dotenv()` is a convenience. Ignore the file **before** creating it; never print the key.
+- Ask the API which models exist (`client.models.list()`) instead of trusting blog posts. `...-image` / `nano-banana` models *generate* images; we need models that *read* them.
+- Images are NumPy arrays indexed `[row, column]` = `[y, x]`: `frame[y1:y2, x1:x2]` (a slice needs the array name in front). Box coordinates must be ints to slice.
+- "Keep the best so far" loops update the best item **and** the best score. Don't name a variable `max` (it replaces the built-in).
+- `Literal[...]` = enum / SQL `CHECK IN`; `Field(description=...)` is sent to Gemini, so descriptions are instructions. A field forced to be a string invites invented plates: allow `null` and say "don't guess".
+- "Newest / smartest" isn't "best for the job": a thinking model wasted ~100 s on "what colour is this car".
+- `temperature=0` does **not** guarantee identical answers, and a model can't reliably say when it's guessing. One misread character = a different car when matching by plate → **normalise** plates (uppercase, no spaces/dashes) and **vote across crops from different frames of the same track** (new evidence), not the same crop re-asked (same evidence). Accept only a clear majority (`Counter.most_common`, SQL `GROUP BY ... HAVING COUNT(*) >= 2`), else `null`.
+- Units: RPM is per **minute** (66 calls at 15 RPM = 4.4 min, not 66 s).
+- Gemini is far slower than YOLO (1 request per 4 s vs ~45 frames/s) → never call it inside `/api/detect`; use a **queue + rate limiter**, accept results that arrive late (but bounded), one call per vehicle with the best crop.
+- "Biggest box" is only a proxy for "best crop": motion blur (close cars move more pixels), boxes cut at the frame edge, steep top-down angle right under the camera, occlusion. Sharpness score: variance of `cv2.Laplacian` (compare within one track only).
+- Tracker quality matters per ID: a **break** wastes calls but keeps true data (fix by deduplicating by plate); a **swap** mixes two cars' crops → wrong data. Two confident, different plates under one ID = a swap detector.
+- Decision: stay on the free tier; design for few calls first. Google AI Pro is for the Gemini app, not the API (the API tier belongs to the Cloud project behind the key).
+
+---
+
 ## How to resume
 
 ```powershell
@@ -356,7 +395,10 @@ Plan:
    - ✅ Step 6B: ~10 fps loop
    - ✅ Step 6C: tracker reset on Start / new video
    - ✅ Experiment session (Day 12): 960 px uploads + `imgsz 960` + `match_thresh 0.9` adopted
-   - **▶ Next: Lab 3b**, crop new vehicles and send them to Gemini for colour / type / plate. Needs a Gemini API key from Google AI Studio in `backend/.env` (never committed).
+   - ✅ Lab 3b-0: Gemini key in `backend/.env`, SDK installed, model list
+   - ✅ Lab 3b-1: one crop → Gemini → `VehicleInfo` (`gemini-3.5-flash-lite`, ~1 s)
+   - **▶ Next: Lab 3b-2, part 1: the crop collector** (zero Gemini calls). Track the video, save **every** crop of a few track IDs to a folder with box size, Laplacian sharpness and "touches the edge" in the name; look at them and choose the "best crop" rule from evidence. Check that each ID is one car the whole time.
+   - Then 3b-2 part 2: one call per track with the best crop, plate normalisation, a vote only when uncertain, saved crops reused for model comparisons. 3b-3: queue + rate limiter (15 RPM) in the server, results late but bounded (e.g. < 60 s).
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
 5. `def` vs `async def` for CPU-heavy work (remember the pile-up experiment).
@@ -386,5 +428,5 @@ These are fixes to the original plan (`plan_roadmap.md`) to keep in mind:
 
 - Frontend: about 55% (map foundation + Camera Node page with ~10 fps capture loop, boxes overlay and tracker reset; live alerts and WebSocket still to do)
 - Backend: about 30% (YOLO + ByteTrack per camera in `/api/detect`, warm-up, reset endpoint; no database or WebSocket yet)
-- AI pipeline: about 35% (detection + tracking live end to end; Gemini crops next)
+- AI pipeline: about 40% (detection + tracking live end to end; one crop read by Gemini in a standalone script; crop selection, voting and the server queue next)
 - See `BACKLOG.md` for post-lab ideas.
