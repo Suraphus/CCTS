@@ -12,4 +12,5 @@
   - Test on a second video with occlusion / crossing traffic (`track_buffer`, ID swaps between touching cars)
   - Later / bigger: TensorRT export (fixed input size → warm-up at 960), batching frames from several cameras into one `predict`
 - [x] **Reset a camera's tracker when a new session starts.** Done in Step 6C: `POST /api/cameras/{id}/reset` on Start and on a new video. Still open: auto-reset after a long pause (N seconds without frames)
+- [ ] **Run on the MacBook (Apple M1)**: a `DEVICE` setting (`"0"` NVIDIA / `"mps"` Apple / `"cpu"`) used by every `predict` / `track` (Ultralytics only uses MPS when asked: `device="mps"`, otherwise CPU); video path as an `argparse` argument instead of `C:/Users/...`; a macOS section in the README (`pip install torch torchvision`, `source .venv/bin/activate`, check `torch.backends.mps.is_available()`). Then re-measure with `experiment.py --device mps / cpu` and redo the GPU budget (cameras × fps, maybe `imgsz 640`)
 - [ ] Generate the TypeScript API types (`DetectResponse`, ...) from FastAPI's `/openapi.json` instead of copying them by hand
