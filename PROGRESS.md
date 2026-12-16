@@ -398,6 +398,7 @@ Plan:
    - ✅ Lab 3b-0: Gemini key in `backend/.env`, SDK installed, model list
    - ✅ Lab 3b-1: one crop → Gemini → `VehicleInfo` (`gemini-3.5-flash-lite`, ~1 s)
    - **▶ Next: Lab 3b-2, part 1: the crop collector** (zero Gemini calls). Track the video, save **every** crop of a few track IDs to a folder with box size, Laplacian sharpness and "touches the edge" in the name; look at them and choose the "best crop" rule from evidence. Check that each ID is one car the whole time.
+   - Then 3b-2 part 1.5: compare a **local plate reader** (fast-alpr: YOLOv9-tiny plate detector + fast-plate-ocr, ONNX, no quota, crops stay on the PC) with Gemini on the same saved crops. First test (Day 15, `crop.jpg`, CPU): **123 ms**, read `DD03M094` (one character short of Gemini's `DD03M0946`), one character at confidence 0.45; on the full 1080×1920 frame it found **0 plates** (plates too small), so it must read vehicle crops. Idea to test: local reader on every frame of a track + vote + per-character confidence for plates; Gemini once per vehicle for colour / type only.
    - Then 3b-2 part 2: one call per track with the best crop, plate normalisation, a vote only when uncertain, saved crops reused for model comparisons. 3b-3: queue + rate limiter (15 RPM) in the server, results late but bounded (e.g. < 60 s).
 3. `model.track(persist=True)` + `track_id`; keep only vehicle classes (car, motorcycle, bus, truck).
 4. **One tracker per camera** (`dict[camera_id, model]`).
